@@ -24,6 +24,8 @@ func main() {
 		err = runEncrypt()
 	case "decrypt":
 		err = runDecrypt()
+	case "verify":
+		err = runVerify()
 	default:
 		usage()
 		os.Exit(1)
@@ -39,5 +41,6 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
 	fmt.Fprintln(os.Stderr, "  sentinel encrypt <evidence-file> <pubkey-file> <output-file>")
 	fmt.Fprintln(os.Stderr, "  sentinel decrypt <sealed-file> <private-key-base64> <output-file>")
+	fmt.Fprintln(os.Stderr, "  sentinel verify <file> <aegis-evidence-dir>")
 }
 

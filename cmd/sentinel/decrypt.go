@@ -62,9 +62,8 @@ func runDecrypt() error {
 	}
 
 	fmt.Println("Evidence decrypted:", outputPath)
-	fmt.Println("Recommended: re-hash this file and compare it against Aegis's anchored")
-	fmt.Println("hash for this evidence, to confirm it matches exactly what was anchored.")
-	fmt.Println("(Automated cross-check against Aegis's log is not yet built — see THREAT_MODEL.md.)")
+	fmt.Println("Run `sentinel verify` to confirm this matches what Aegis anchored:")
+	fmt.Println("  sentinel verify", outputPath, "<aegis-evidence-dir>")
 	return nil
 }
 
