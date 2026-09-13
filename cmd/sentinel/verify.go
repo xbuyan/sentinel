@@ -1,49 +1,38 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"time"
+
+	aegisverify "github.com/xbuyan/aegis/verify"
 )
 
-// aegisEvidenceRecord mirrors the on-disk JSON shape of Aegis's own
-// evidence.Evidence type (see github.com/xbuyan/aegis/internal/evidence).
-// It is NOT imported from Aegis directly — Go's internal/ package
-// visibility rules mean code under internal/ can only be imported from
-// within that same module's tree, so a separate module like Sentinel
-// cannot import github.com/xbuyan/aegis/internal/evidence at all. This is
-// a small, independent struct that reads the same stable JSON file
-// format Aegis already writes, field-for-field. If Aegis's evidence.go
-// ever changes its JSON tags, this struct needs to be updated to match.
-type aegisEvidenceRecord struct {
-	ContentHash string    `json:"content_hash"`
-	Filename    string    `json:"filename"`
-	SizeBytes   int64     `json:"size_bytes"`
-	CapturedAt  time.Time `json:"captured_at"`
-}
-
-// runVerify recomputes the SHA-256 content hash of a file and checks
-// whether Aegis has a matching evidence record for that exact hash —
-// mirroring the file-integrity check in Aegis's own `aegis verify`
-// command (step 1 of cmd/aegis/verify.go), independently reimplemented
-// here since Sentinel cannot import Aegis's internal packages.
+// runVerify recomputes the SHA-256 content hash of a file and checks it
+// against BOTH Aegis's evidence record AND its Bitcoin anchor status,
+// via Aegis's own public verify package — not a reimplementation.
 //
-// This is the automated cross-check named as a placeholder in earlier
-// versions of `sentinel decrypt` — intended to run on a file just
-// decrypted by `sentinel decrypt`, confirming it is bit-for-bit identical
-// to what Aegis anchored, not just that decryption succeeded.
+// This used to independently re-parse Aegis's evidence-record JSON
+// format by hand, checking only file integrity, not anchor status at
+// all. That was a real, named gap: passing this check never proved the
+// evidence was actually confirmed on Bitcoin, only that a record existed
+// for it. Re-parsing the OTS proof format and doing independent Bitcoin
+// verification a second time here was considered and rejected — Aegis's
+// hand-rolled OTS parser and block verification logic are exactly the
+// kind of complex, security-critical code that must not exist as two
+// independently-drifting copies. Aegis now exposes a small public
+// package (github.com/xbuyan/aegis/verify) specifically so external
+// consumers like this one can call the real logic directly instead.
 //
-// Usage: sentinel verify <file> <aegis-evidence-dir>
+// Usage: sentinel verify <file> <aegis-evidence-dir> <aegis-anchor-dir>
 func runVerify() error {
-	if len(os.Args) != 4 {
-		return fmt.Errorf("usage: sentinel verify <file> <aegis-evidence-dir>")
+	if len(os.Args) != 5 {
+		return fmt.Errorf("usage: sentinel verify <file> <aegis-evidence-dir> <aegis-anchor-dir>")
 	}
-	filePath, evidenceDir := os.Args[2], os.Args[3]
+	filePath, evidenceDir, anchorDir := os.Args[2], os.Args[3], os.Args[4]
 
 	f, err := os.Open(filePath)
 	if err != nil {
@@ -58,27 +47,39 @@ func runVerify() error {
 	contentHash := hex.EncodeToString(h.Sum(nil))
 	fmt.Println("Content hash:", contentHash)
 
-	recordPath := filepath.Join(evidenceDir, contentHash+".json")
-	data, err := os.ReadFile(recordPath)
+	status, err := aegisverify.Check(context.Background(), evidenceDir, anchorDir, contentHash, aegisverify.NewMempoolSource())
 	if err != nil {
-		if os.IsNotExist(err) {
-			fmt.Println("FAIL: no Aegis evidence record found for this content hash —")
-			fmt.Println("      this file does not match anything Aegis anchored, or has")
-			fmt.Println("      been altered since capture.")
-			return nil
-		}
-		return fmt.Errorf("reading evidence record: %w", err)
+		return fmt.Errorf("checking against Aegis records: %w", err)
 	}
 
-	var rec aegisEvidenceRecord
-	if err := json.Unmarshal(data, &rec); err != nil {
-		return fmt.Errorf("parsing evidence record: %w", err)
+	if !status.ContentFound {
+		fmt.Println("FAIL: no Aegis evidence record found for this content hash —")
+		fmt.Println("      this file does not match anything Aegis anchored, or has")
+		fmt.Println("      been altered since capture.")
+		return nil
 	}
 
-	fmt.Printf("OK: content matches the Aegis evidence record captured %s (original filename: %q)\n",
-		rec.CapturedAt.Format(time.RFC3339), rec.Filename)
-	fmt.Println("This confirms the decrypted content is exactly what Aegis anchored —")
-	fmt.Println("for the Bitcoin-anchoring confirmation itself, run `aegis verify` separately.")
+	fmt.Printf("OK: content matches the Aegis evidence record (original filename: %q)\n", status.Filename)
+
+	switch status.AnchorStatus {
+	case aegisverify.AnchorConfirmed:
+		fmt.Printf("OK: Bitcoin anchor CONFIRMED at block %d (%s) — this evidence is proven\n",
+			status.ConfirmedBlockHeight, status.ConfirmedAt.Format("2006-01-02 15:04:05 MST"))
+		fmt.Println("    to have existed no later than that block, independent of Aegis or Sentinel.")
+	case aegisverify.AnchorPending:
+		fmt.Println("PENDING: an anchor was submitted but has not yet confirmed on Bitcoin.")
+		fmt.Println("         This does not mean anything is wrong — Bitcoin confirmation takes")
+		fmt.Println("         real time. Run `aegis upgrade` and try again later.")
+	case aegisverify.AnchorInvalid:
+		fmt.Println("*** FAIL: the Bitcoin anchor is INVALID — its claimed merkle root does not ***")
+		fmt.Println("*** match the real block. This is a serious finding: either the stored    ***")
+		fmt.Println("*** proof was corrupted, or the calendar server lied. Do not trust this    ***")
+		fmt.Println("*** evidence's timestamp claim without further investigation.              ***")
+	case aegisverify.AnchorNotFound:
+		fmt.Println("NOTE: no anchor was ever submitted for this evidence — content integrity is")
+		fmt.Println("      confirmed, but there is no Bitcoin timestamp proof at all.")
+	}
+
 	return nil
 }
 

@@ -84,8 +84,9 @@ func runDecrypt() error {
 	}
 
 	fmt.Println("Evidence decrypted:", outputPath)
-	fmt.Println("Run `sentinel verify` to confirm this matches what Aegis anchored:")
-	fmt.Println("  sentinel verify", outputPath, "<aegis-evidence-dir>")
+	fmt.Println("Run `sentinel verify` to confirm this matches what Aegis anchored, including")
+	fmt.Println("its Bitcoin anchor status:")
+	fmt.Println("  sentinel verify", outputPath, "<aegis-evidence-dir> <aegis-anchor-dir>")
 	return nil
 }
 

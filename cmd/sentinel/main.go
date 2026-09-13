@@ -41,6 +41,6 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
 	fmt.Fprintln(os.Stderr, "  sentinel encrypt <evidence-file> <pubkey-file> <output-file>")
 	fmt.Fprintln(os.Stderr, "  sentinel decrypt <sealed-file> <private-key-base64> <output-file>")
-	fmt.Fprintln(os.Stderr, "  sentinel verify <file> <aegis-evidence-dir>")
+	fmt.Fprintln(os.Stderr, "  sentinel verify <file> <aegis-evidence-dir> <aegis-anchor-dir>")
 }
 
