@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/xbuyan/sentinel/internal/vault"
 )
@@ -17,12 +19,32 @@ import (
 // itself — see sealedFile's doc comment — so this command only needs the
 // sealed file and the recovered private key.
 //
-// Usage: sentinel decrypt <sealed-file> <private-key-base64> <output-file>
+// The private key argument can be either the base64 key itself, or "-"
+// to read it from stdin instead. The "-" form is recommended and is what
+// `orizu-guardian recover` documents in its own usage message: piping the
+// key directly from one command to the other means it never appears as a
+// command-line argument (which would otherwise be visible to any other
+// user on the machine via `ps` while the command runs) and never sits in
+// shell history.
+//
+// Usage:
+//
+//	sentinel decrypt <sealed-file> <private-key-base64> <output-file>
+//	sentinel decrypt <sealed-file> - <output-file>   (reads key from stdin)
+//
+// Recommended piped form:
+//
+//	orizu-guardian recover p1.json p2.json p3.json | sentinel decrypt sealed.json - output.txt
 func runDecrypt() error {
 	if len(os.Args) != 5 {
-		return fmt.Errorf("usage: sentinel decrypt <sealed-file> <private-key-base64> <output-file>")
+		return fmt.Errorf("usage: sentinel decrypt <sealed-file> <private-key-base64-or-dash> <output-file>")
 	}
-	sealedPath, privKeyB64, outputPath := os.Args[2], os.Args[3], os.Args[4]
+	sealedPath, privKeyArg, outputPath := os.Args[2], os.Args[3], os.Args[4]
+
+	privKeyB64, err := resolvePrivateKeyArg(privKeyArg)
+	if err != nil {
+		return err
+	}
 
 	sealedData, err := os.ReadFile(sealedPath)
 	if err != nil {
@@ -65,5 +87,21 @@ func runDecrypt() error {
 	fmt.Println("Run `sentinel verify` to confirm this matches what Aegis anchored:")
 	fmt.Println("  sentinel verify", outputPath, "<aegis-evidence-dir>")
 	return nil
+}
+
+// resolvePrivateKeyArg returns arg unchanged unless it is exactly "-", in
+// which case it reads and returns a single trimmed line from stdin
+// instead — the mechanism that makes piping from `orizu-guardian recover`
+// possible without the key ever becoming a literal command-line argument.
+func resolvePrivateKeyArg(arg string) (string, error) {
+	if arg != "-" {
+		return arg, nil
+	}
+	reader := bufio.NewReader(os.Stdin)
+	line, err := reader.ReadString('\n')
+	if err != nil && line == "" {
+		return "", fmt.Errorf("reading private key from stdin: %w", err)
+	}
+	return strings.TrimSpace(line), nil
 }
 
