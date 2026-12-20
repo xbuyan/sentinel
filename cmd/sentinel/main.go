@@ -19,13 +19,14 @@ func main() {
 	}
 
 	var err error
+	exitCode := 0
 	switch os.Args[1] {
 	case "encrypt":
 		err = runEncrypt()
 	case "decrypt":
 		err = runDecrypt()
 	case "verify":
-		err = runVerify()
+		exitCode, err = runVerify()
 	default:
 		usage()
 		os.Exit(1)
@@ -33,8 +34,12 @@ func main() {
 
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
-		os.Exit(1)
+		if exitCode == 0 {
+			exitCode = 1
+		}
+		os.Exit(exitCode)
 	}
+	os.Exit(exitCode)
 }
 
 func usage() {
@@ -42,5 +47,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  sentinel encrypt <evidence-file> <pubkey-file> <output-file>")
 	fmt.Fprintln(os.Stderr, "  sentinel decrypt <sealed-file> <private-key-base64> <output-file>")
 	fmt.Fprintln(os.Stderr, "  sentinel verify <file> <aegis-evidence-dir> <aegis-anchor-dir>")
+	fmt.Fprintln(os.Stderr, "      exit 0: proven (content matches, Bitcoin anchor confirmed)")
+	fmt.Fprintln(os.Stderr, "      exit 1: FAIL (no matching record, invalid anchor, or the check could not run)")
+	fmt.Fprintln(os.Stderr, "      exit 3: content matches but the anchor is pending or absent (not yet proven)")
 }
-
