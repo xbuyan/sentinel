@@ -8,3 +8,6 @@
 vendor/
 .env
 *.local
+
+# Built binaries (go build in the repo root)
+/sentinel

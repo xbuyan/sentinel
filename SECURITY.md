@@ -1,11 +1,11 @@
 # Security Policy
 
-Sentinel is early-stage. Core encrypt/decrypt has been built and tested
-(unit tests plus a real end-to-end encrypt→decrypt→hash-verify cycle),
-but automated cross-verification against Aegis's own anchored hash is not
-yet built — see THREAT_MODEL.md. Do not rely on this for real evidence
-protection until that gap is closed and this notice is updated.
+Sentinel is experimental and has not been independently audited. Encryption
+uses the audited age library and `verify` calls Aegis's own verification
+code, but the way Sentinel wires them together has not been reviewed by
+anyone else. The README's "Limits and planned fixes" section lists the known
+gaps. Do not rely on Sentinel for evidence where a failure could put someone
+at risk.
 
-To report a vulnerability, open a private security advisory on GitHub
-rather than a public issue.
-
+To report a vulnerability, open a private security advisory on GitHub rather
+than a public issue.
