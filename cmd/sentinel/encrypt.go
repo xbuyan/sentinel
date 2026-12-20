@@ -4,81 +4,89 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/xbuyan/sentinel/internal/vault"
 )
 
-// sealedFile is the on-disk shape of encrypted evidence. It deliberately
-// embeds the public key used to encrypt it — that key is not secret, and
-// embedding it means `sentinel decrypt` only needs the sealed file plus a
-// private key, rather than requiring the caller to separately track and
-// re-supply which public key was used for which file.
+// pubKeyFile mirrors Orizu's evidence-pubkey.json shape, so Sentinel can
+// read the public key Orizu's distribute step already wrote, without
+// duplicating that file elsewhere.
+type pubKeyFile struct {
+	PubKey string `json:"pub_key"`
+}
+
+// sealedFile is the LEGACY on-disk shape of encrypted evidence (a JSON
+// file holding one NaCl sealed box, base64 encoded, with the owner's public
+// key in the clear). Sentinel no longer writes it, because it needed the
+// whole file in memory, but `sentinel decrypt` still reads it so evidence
+// encrypted by earlier versions stays recoverable.
 type sealedFile struct {
 	PubKey     string `json:"pub_key"`    // base64
 	Ciphertext string `json:"ciphertext"` // base64
 }
 
-// pubKeyFile mirrors Orizu's cmd/orizu/evidence-pubkey.json shape, so
-// Sentinel can read the public key Orizu's distribute step already wrote,
-// without duplicating that file elsewhere.
-type pubKeyFile struct {
-	PubKey string `json:"pub_key"`
-}
-
 // runEncrypt reads a plaintext evidence file and the owner's public key
-// (as written by Orizu's `orizu distribute`), encrypts it, and writes a
-// self-contained sealed file. This needs no secret material and is safe
-// to run any time new evidence is captured — see internal/vault's
-// package doc for the intended relationship with Aegis's capture step.
+// (as written by Orizu's `orizu distribute`), and writes the evidence
+// encrypted in the age format, streaming, so file size is limited by disk
+// rather than memory (video evidence works). This needs no secret
+// material and is safe to run any time new evidence is captured — see
+// internal/vault's package doc for the intended relationship with Aegis's
+// capture step.
 //
 // Usage: sentinel encrypt <evidence-file> <pubkey-file> <output-file>
 func runEncrypt() error {
 	if len(os.Args) != 5 {
 		return fmt.Errorf("usage: sentinel encrypt <evidence-file> <pubkey-file> <output-file>")
 	}
-	evidencePath, pubKeyPath, outputPath := os.Args[2], os.Args[3], os.Args[4]
+	return encryptFile(os.Args[2], os.Args[3], os.Args[4])
+}
 
-	plaintext, err := os.ReadFile(evidencePath)
+func encryptFile(evidencePath, pubKeyPath, outputPath string) error {
+	pubKey, err := readPubKeyFile(pubKeyPath)
+	if err != nil {
+		return err
+	}
+
+	in, err := os.Open(evidencePath)
 	if err != nil {
 		return fmt.Errorf("reading evidence file: %w", err)
 	}
+	defer in.Close()
 
-	pubKeyData, err := os.ReadFile(pubKeyPath)
-	if err != nil {
-		return fmt.Errorf("reading public key file: %w", err)
+	if inInfo, err := in.Stat(); err == nil {
+		if outInfo, err := os.Stat(outputPath); err == nil && os.SameFile(inInfo, outInfo) {
+			return fmt.Errorf("output file is the same file as the evidence file — refusing to overwrite the evidence")
+		}
 	}
-	var pkf pubKeyFile
-	if err := json.Unmarshal(pubKeyData, &pkf); err != nil {
-		return fmt.Errorf("parsing public key file: %w", err)
-	}
-	pubKeyBytes, err := base64.StdEncoding.DecodeString(pkf.PubKey)
-	if err != nil || len(pubKeyBytes) != 32 {
-		return fmt.Errorf("public key file has an invalid key (expected 32 bytes base64)")
-	}
-	var pubKey [32]byte
-	copy(pubKey[:], pubKeyBytes)
 
-	sealed, err := vault.Encrypt(plaintext, &pubKey)
+	// 0644: the output is ciphertext only, which is not secret on its own.
+	err = writeAtomic(outputPath, 0o644, func(w io.Writer) error {
+		return vault.EncryptStream(w, in, &pubKey)
+	})
 	if err != nil {
 		return fmt.Errorf("encrypting evidence: %w", err)
-	}
-
-	out := sealedFile{
-		PubKey:     pkf.PubKey,
-		Ciphertext: base64.StdEncoding.EncodeToString(sealed),
-	}
-	outData, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encoding sealed file: %w", err)
-	}
-	if err := os.WriteFile(outputPath, outData, 0o644); err != nil {
-		// 0644: the output contains only ciphertext and a public key,
-		// neither of which is secret on its own.
-		return fmt.Errorf("writing sealed file: %w", err)
 	}
 
 	fmt.Println("Evidence encrypted:", outputPath)
 	return nil
 }
 
+func readPubKeyFile(path string) ([32]byte, error) {
+	var pubKey [32]byte
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return pubKey, fmt.Errorf("reading public key file: %w", err)
+	}
+	var pkf pubKeyFile
+	if err := json.Unmarshal(data, &pkf); err != nil {
+		return pubKey, fmt.Errorf("parsing public key file: %w", err)
+	}
+	b, err := base64.StdEncoding.DecodeString(pkf.PubKey)
+	if err != nil || len(b) != 32 {
+		return pubKey, fmt.Errorf("public key file has an invalid key (expected 32 bytes base64)")
+	}
+	copy(pubKey[:], b)
+	return pubKey, nil
+}

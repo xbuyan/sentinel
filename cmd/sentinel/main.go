@@ -27,6 +27,8 @@ func main() {
 		err = runDecrypt()
 	case "verify":
 		exitCode, err = runVerify()
+	case "age-identity":
+		err = runAgeIdentity()
 	default:
 		usage()
 		os.Exit(1)
@@ -46,6 +48,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
 	fmt.Fprintln(os.Stderr, "  sentinel encrypt <evidence-file> <pubkey-file> <output-file>")
 	fmt.Fprintln(os.Stderr, "  sentinel decrypt <sealed-file> <private-key-base64> <output-file>")
+	fmt.Fprintln(os.Stderr, "  sentinel age-identity <private-key-base64-or-dash>   (key string for the standard age tool)")
 	fmt.Fprintln(os.Stderr, "  sentinel verify <file> <aegis-evidence-dir> <aegis-anchor-dir>")
 	fmt.Fprintln(os.Stderr, "      exit 0: proven (content matches, Bitcoin anchor confirmed)")
 	fmt.Fprintln(os.Stderr, "      exit 1: FAIL (no matching record, invalid anchor, or the check could not run)")
