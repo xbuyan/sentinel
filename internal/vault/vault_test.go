@@ -131,4 +131,3 @@ func TestEncrypt_ProducesDifferentCiphertextEachTime(t *testing.T) {
 		t.Fatal("expected different ciphertext for repeated encryption of identical plaintext")
 	}
 }
-

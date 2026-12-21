@@ -53,4 +53,3 @@ func Decrypt(sealed []byte, pubKey, privKey *[32]byte) ([]byte, error) {
 	}
 	return plaintext, nil
 }
-

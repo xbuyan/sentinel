@@ -117,7 +117,6 @@ Every gap known today, paired with its fix. "Planned" means decided;
 | No migration tooling. Old sealed files still hold the whole file in memory when read, and Orizu's `rotate` does not re-encrypt evidence. | Moving evidence to a new key or the age format is manual: decrypt, then encrypt again. | **Proposed:** a `sentinel reencrypt` command and a documented migration procedure. |
 | File sizes are visible (ciphertext is about the plaintext size) and the name of the sealed file is whatever you choose. | A sealed file reveals roughly how big the evidence is. | None planned. Padding would cost space and is not worth it for now. |
 | Windows does not enforce Unix permission bits, so decrypted output is an ordinary file there. | Protection depends on your profile permissions and disk encryption. | None in code. Use an encrypted disk. |
-| No continuous integration. | Nothing runs the tests automatically on push. | **Proposed:** a GitHub Actions workflow running `go vet` and `go test`. |
 
 See [THREAT_MODEL.md](THREAT_MODEL.md) for the reasoning behind each choice.
 
