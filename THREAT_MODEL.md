@@ -54,11 +54,15 @@ the reasoning.
 - **Aegis dependency.** Sentinel pins an untagged Aegis commit, and anchor
   confirmation needs network access to a public block-data source.
 - **Plaintext fragments after a crash.** A killed `decrypt` can leave a
-  `.sentinel-*.tmp` file with the plaintext decrypted so far.
+  `.sentinel-*.tmp` file with the plaintext decrypted so far. The next run
+  that writes into the same directory removes such files once they have gone
+  an hour without a write, but until then they sit on disk, and a different
+  output directory is never cleaned.
 - **No encryptor authentication.** age lets anyone holding the public key
   create a valid sealed file. Only `verify` against Aegis exposes planted
   content.
-- **Key handling.** The argument form of `decrypt` is visible in `ps`, and
-  `age-identity > key.txt` puts the key on disk.
+- **Key handling.** The argument form of `decrypt` is visible in `ps` and
+  stays in shell history; Sentinel now warns when it is used. `age-identity >
+  key.txt` puts the key on disk by design.
 - **No migration tooling.** Rotation (in Orizu) does not re-encrypt evidence,
   and Sentinel has no bulk re-encrypt command.

@@ -140,10 +140,23 @@ func decryptLegacy(r io.Reader, privKey *[32]byte, outputPath string) error {
 // instead — the mechanism that makes piping from `orizu-guardian recover`
 // possible without the key ever becoming a literal command-line argument.
 func resolvePrivateKeyArg(arg string) (string, error) {
+	return resolveKey(arg, os.Stdin, os.Stderr)
+}
+
+// keyOnCommandLineWarning is printed when the key is given as an argument
+// instead of "-". The key still works; the warning is about where it ends up.
+const keyOnCommandLineWarning = "sentinel: warning: the private key was given on the command line, where other users of this machine can see it while the command runs and where your shell keeps it in its history.\n" +
+	"Pass \"-\" in its place and pipe the key in instead, for example:\n" +
+	"  orizu-guardian recover <share files> | sentinel decrypt <sealed-file> - <output-file>"
+
+// resolveKey is resolvePrivateKeyArg with its input and warning output
+// passed in, so tests can drive it.
+func resolveKey(arg string, stdin io.Reader, warn io.Writer) (string, error) {
 	if arg != "-" {
+		fmt.Fprintln(warn, keyOnCommandLineWarning)
 		return arg, nil
 	}
-	return readKeyLine(os.Stdin)
+	return readKeyLine(stdin)
 }
 
 func readKeyLine(in io.Reader) (string, error) {
