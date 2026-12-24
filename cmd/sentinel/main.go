@@ -2,7 +2,7 @@
 // and decrypts it once guardians have reconstructed the matching private
 // key via Orizu's recovery ceremony.
 //
-// See internal/vault for why this exists and how it relates to Aegis and
+// See vault for why this exists and how it relates to Aegis and
 // Orizu — Sentinel is deliberately the connective piece between the two,
 // not a replacement for either.
 package main

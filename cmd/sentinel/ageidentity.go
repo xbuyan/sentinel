@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/xbuyan/sentinel/internal/vault"
+	"github.com/xbuyan/sentinel/vault"
 )
 
 // runAgeIdentity converts the base64 private key printed by `orizu-guardian

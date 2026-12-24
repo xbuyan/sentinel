@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xbuyan/sentinel/internal/vault"
+	"github.com/xbuyan/sentinel/vault"
 )
 
 // runDecrypt reads a sealed evidence file (produced by `sentinel encrypt`)

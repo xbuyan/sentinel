@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/xbuyan/sentinel/internal/vault"
+	"github.com/xbuyan/sentinel/vault"
 )
 
 // pubKeyFile mirrors Orizu's evidence-pubkey.json shape, so Sentinel can
@@ -32,7 +32,7 @@ type sealedFile struct {
 // encrypted in the age format, streaming, so file size is limited by disk
 // rather than memory (video evidence works). This needs no secret
 // material and is safe to run any time new evidence is captured — see
-// internal/vault's package doc for the intended relationship with Aegis's
+// vault's package doc for the intended relationship with Aegis's
 // capture step.
 //
 // Usage: sentinel encrypt <evidence-file> <pubkey-file> <output-file>

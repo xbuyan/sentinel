@@ -13,7 +13,7 @@ import (
 	"filippo.io/age"
 	"golang.org/x/crypto/nacl/box"
 
-	"github.com/xbuyan/sentinel/internal/vault"
+	"github.com/xbuyan/sentinel/vault"
 )
 
 type testKeys struct {
